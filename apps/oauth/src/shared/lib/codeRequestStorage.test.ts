@@ -42,11 +42,24 @@ describe('codeRequestStorage', () => {
     ['시각만 저장된 이전 형식', String(Date.now())],
     ['JSON이 아닌 값', 'not-json'],
     ['이메일이 빈 값', JSON.stringify({ email: '', sentAt: Date.now() })],
+    ['보낸 시각이 Infinity인 값', '{"email":"t001@gsm.hs.kr","sentAt":1e999}'],
   ])('%s이면 기록을 지우고 null을 돌려준다', (_, value) => {
     localStorage.setItem(KEY, value);
 
     expect(readCodeRequest(KEY, COOLDOWN_MS)).toBeNull();
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('보낸 시각이 현재보다 미래여도 남은 시간은 쿨다운을 넘지 않는다', () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ email: 't001@gsm.hs.kr', sentAt: Date.now() + 60 * 60 * 1000 }),
+    );
+
+    expect(readCodeRequest(KEY, COOLDOWN_MS)).toEqual({
+      email: 't001@gsm.hs.kr',
+      remainingSeconds: 300,
+    });
   });
 
   it('기록을 지운다', () => {

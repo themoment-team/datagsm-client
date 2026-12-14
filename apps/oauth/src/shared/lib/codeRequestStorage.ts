@@ -49,12 +49,20 @@ export const readCodeRequest = (key: string, cooldownMs: number): RestoredCodeRe
   }
 
   const elapsed = Date.now() - stored.sentAt;
-  if (elapsed >= cooldownMs) {
+  // sentAt이 Infinity면 elapsed가 유한하지 않아 카운트다운이 끝나지 않으므로 깨진 값으로 보고 지웁니다.
+  if (!Number.isFinite(elapsed) || elapsed >= cooldownMs) {
     localStorage.removeItem(key);
     return null;
   }
 
-  return { email: stored.email, remainingSeconds: Math.ceil((cooldownMs - elapsed) / 1000) };
+  // 기기 시각이 앞당겨진 상태에서 보냈다가 되돌아오면 elapsed가 음수가 되므로, 남은 시간은 쿨다운을 넘지 않게 합니다.
+  return {
+    email: stored.email,
+    remainingSeconds: Math.min(
+      Math.ceil((cooldownMs - elapsed) / 1000),
+      Math.ceil(cooldownMs / 1000),
+    ),
+  };
 };
 
 export const clearCodeRequest = (key: string) => {
