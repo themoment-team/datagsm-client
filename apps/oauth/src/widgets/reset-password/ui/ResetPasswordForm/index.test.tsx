@@ -213,6 +213,7 @@ describe('ResetPasswordForm', () => {
 
       expect(requests.verifyCode).toEqual([{ email: 's25001@gsm.hs.kr', code: 'ABCD1234' }]);
       expect(screen.getByLabelText('새로운 비밀번호')).toBeEnabled();
+      expect(localStorage.getItem(COOLDOWN_KEY)).toBeNull();
     });
 
     it.each([

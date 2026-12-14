@@ -107,6 +107,8 @@ export const useEmailVerification = ({
 
   const { mutate: checkEmailCode, isPending: isVerifyingCode } = useCheckEmailCode({
     onSuccess: () => {
+      // 인증을 마치면 재전송할 일이 없으므로, 같은 기기를 쓰는 다음 사람에게 이메일이 복원되지 않게 바로 지웁니다.
+      clearCodeRequest(STORAGE_KEY);
       setIsCodeVerified(true);
       setCanRetryVerify(false);
       toast.success('인증 코드가 확인되었습니다.');

@@ -207,6 +207,7 @@ describe('SignUpForm', () => {
       expect(requests.verifyCode).toEqual([{ email: 's25001@gsm.hs.kr', code: 'ABCD1234' }]);
       expect(screen.getByLabelText('비밀번호')).toBeEnabled();
       expect(screen.getByLabelText('인증 코드')).toBeDisabled();
+      expect(localStorage.getItem(COOLDOWN_KEY)).toBeNull();
     });
 
     it('8자리가 아니면 확인 요청을 보내지 않는다', async () => {
