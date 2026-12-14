@@ -5,6 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getApiErrorCode, getRateLimitMessage, minutesToMs } from '@repo/shared/utils';
 import { toast } from 'sonner';
 
+import {
+  clearCodeRequest,
+  readCodeRequest,
+  saveCodeRequest,
+} from '@/shared/lib/codeRequestStorage';
+
 import { useCheckEmailCode } from './useCheckEmailCode';
 import { useSendEmailCode } from './useSendEmailCode';
 
@@ -14,13 +20,18 @@ const STORAGE_KEY = 'email_verification_timestamp';
 interface UseEmailVerificationParams {
   /** 인증 시간이 만료돼 코드가 무효해졌을 때 호출됩니다. (입력값 초기화용) */
   onCodeExpired?: () => void;
+  /** 새로고침·화면 이동 뒤 쿨다운을 복원할 때, 코드를 받은 이메일(도메인 포함)로 호출됩니다. (이메일 입력칸 복원용) */
+  onCodeRequestRestored?: (email: string) => void;
 }
 
 /**
  * 회원가입 이메일 인증 상태를 관리합니다.
- * 코드 전송 후 5분 재전송 쿨다운을 localStorage에 남겨 새로고침에도 유지합니다.
+ * 코드 전송 후 5분 재전송 쿨다운과 코드를 받은 이메일을 localStorage에 남겨 새로고침·학생/선생님 화면 이동에도 유지합니다.
  */
-export const useEmailVerification = ({ onCodeExpired }: UseEmailVerificationParams = {}) => {
+export const useEmailVerification = ({
+  onCodeExpired,
+  onCodeRequestRestored,
+}: UseEmailVerificationParams = {}) => {
   const [codeSent, setCodeSent] = useState(false);
   const [isCodeVerified, setIsCodeVerified] = useState(false);
   const [remainingTime, setRemainingTime] = useState(0);
@@ -30,18 +41,16 @@ export const useEmailVerification = ({ onCodeExpired }: UseEmailVerificationPara
   const hasShownExpiredToast = useRef(false);
   const onCodeExpiredRef = useRef(onCodeExpired);
   onCodeExpiredRef.current = onCodeExpired;
+  const onCodeRequestRestoredRef = useRef(onCodeRequestRestored);
+  onCodeRequestRestoredRef.current = onCodeRequestRestored;
 
   useEffect(() => {
-    const lastSentTime = localStorage.getItem(STORAGE_KEY);
-    if (!lastSentTime) return;
+    const restored = readCodeRequest(STORAGE_KEY, RESEND_COOLDOWN_MS);
+    if (!restored) return;
 
-    const elapsed = Date.now() - parseInt(lastSentTime, 10);
-    if (elapsed < RESEND_COOLDOWN_MS) {
-      setCodeSent(true);
-      setRemainingTime(Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000));
-    } else {
-      localStorage.removeItem(STORAGE_KEY);
-    }
+    onCodeRequestRestoredRef.current?.(restored.email);
+    setCodeSent(true);
+    setRemainingTime(restored.remainingSeconds);
   }, []);
 
   useEffect(() => {
@@ -51,7 +60,7 @@ export const useEmailVerification = ({ onCodeExpired }: UseEmailVerificationPara
       setRemainingTime((prev) => {
         if (prev > 1) return prev - 1;
 
-        localStorage.removeItem(STORAGE_KEY);
+        clearCodeRequest(STORAGE_KEY);
         setCodeSent(false);
         setCanRetryVerify(false);
         setIsCodeVerified((verified) => {
@@ -72,8 +81,8 @@ export const useEmailVerification = ({ onCodeExpired }: UseEmailVerificationPara
   }, [remainingTime]);
 
   const { mutate: sendEmailCode, isPending: isSendingCode } = useSendEmailCode({
-    onSuccess: () => {
-      localStorage.setItem(STORAGE_KEY, Date.now().toString());
+    onSuccess: (_, { email }) => {
+      saveCodeRequest(STORAGE_KEY, email);
       setCodeSent(true);
       setRemainingTime(RESEND_COOLDOWN_MS / 1000);
       hasShownExpiredToast.current = false;

@@ -131,13 +131,42 @@ describe('SignUpForm', () => {
       expect(screen.getByLabelText('이메일')).toBeEnabled();
     });
 
-    it('새로고침해도 남은 쿨다운을 이어서 보여준다', () => {
-      localStorage.setItem(COOLDOWN_KEY, String(Date.now() - 2 * 60 * 1000));
+    it('새로고침해도 남은 쿨다운과 코드를 받은 이메일을 이어서 보여준다', () => {
+      localStorage.setItem(
+        COOLDOWN_KEY,
+        JSON.stringify({ email: 's25001@gsm.hs.kr', sentAt: Date.now() - 2 * 60 * 1000 }),
+      );
       mockAccountApi();
       setup();
 
       expect(screen.getByRole('button', { name: '3:00' })).toBeDisabled();
+      expect(screen.getByLabelText('이메일')).toHaveValue('s25001');
       expect(screen.getByLabelText('인증 코드')).toBeEnabled();
+    });
+
+    it('이메일 없이 시각만 저장된 이전 기록은 지우고 처음 상태로 보여준다', () => {
+      localStorage.setItem(COOLDOWN_KEY, String(Date.now() - 2 * 60 * 1000));
+      mockAccountApi();
+      setup();
+
+      expect(localStorage.getItem(COOLDOWN_KEY)).toBeNull();
+      expect(screen.getByLabelText('이메일')).toBeEnabled();
+      expect(screen.getByLabelText('인증 코드')).toBeDisabled();
+    });
+
+    it('학생 화면에서 코드를 보내고 선생님 화면으로 넘어와도 보낸 이메일로 인증을 마친다', async () => {
+      const requests = mockAccountApi();
+      const { user, unmount } = setup('STUDENT');
+      await sendCode(user, 't001');
+      unmount();
+
+      setup('TEACHER');
+      expect(screen.getByLabelText('이메일')).toHaveValue('t001');
+      await verifyCode(user);
+
+      expect(await screen.findByText('인증 완료')).toBeInTheDocument();
+      expect(requests.verifyCode).toEqual([{ email: 't001@gsm.hs.kr', code: 'ABCD1234' }]);
+      expect(screen.getByLabelText('성함')).toBeEnabled();
     });
 
     it('쿨다운이 끝나면 저장된 기록을 지우고 처음 상태로 보여준다', () => {
