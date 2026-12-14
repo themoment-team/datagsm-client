@@ -21,6 +21,12 @@ import { toast } from 'sonner';
 
 import { ResetPasswordFormSchema, ResetPasswordFormType } from '@/entities/reset-password';
 import {
+  clearCodeRequest,
+  readCodeRequest,
+  saveCodeRequest,
+  toEmailInputValue,
+} from '@/shared/lib/codeRequestStorage';
+import {
   useChangePassword,
   useSendPasswordResetEmail,
   useVerifyPasswordResetCode,
@@ -69,24 +75,20 @@ const ResetPasswordForm = () => {
   }).success;
 
   useEffect(() => {
-    const lastSentTime = localStorage.getItem(STORAGE_KEY);
-    if (lastSentTime) {
-      const elapsed = Date.now() - parseInt(lastSentTime, 10);
-      if (elapsed < RESEND_COOLDOWN_MS) {
-        setCodeSent(true);
-        setRemainingTime(Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000));
-      } else {
-        localStorage.removeItem(STORAGE_KEY);
-      }
-    }
-  }, []);
+    const restored = readCodeRequest(STORAGE_KEY, RESEND_COOLDOWN_MS);
+    if (!restored) return;
+
+    setValue('email', toEmailInputValue(restored.email));
+    setCodeSent(true);
+    setRemainingTime(restored.remainingSeconds);
+  }, [setValue]);
 
   useEffect(() => {
     if (remainingTime > 0) {
       const timer = setInterval(() => {
         setRemainingTime((prev) => {
           if (prev === 1) {
-            localStorage.removeItem(STORAGE_KEY);
+            clearCodeRequest(STORAGE_KEY);
             setCodeSent(false);
             if (!isCodeVerified) {
               setIsCodeVerified(false);
@@ -107,9 +109,8 @@ const ResetPasswordForm = () => {
   }, [remainingTime, setValue, isCodeVerified]);
 
   const { mutate: sendEmailCode, isPending: isSendingCode } = useSendPasswordResetEmail({
-    onSuccess: () => {
-      const timestamp = Date.now();
-      localStorage.setItem(STORAGE_KEY, timestamp.toString());
+    onSuccess: (_, { email }) => {
+      saveCodeRequest(STORAGE_KEY, email);
       setCodeSent(true);
       setRemainingTime(RESEND_COOLDOWN_MS / 1000);
       hasShownExpiredToast.current = false;
