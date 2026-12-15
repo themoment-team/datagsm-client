@@ -11,6 +11,13 @@ export const SECURITY_HEADERS = [
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  // 서비스에서 쓰지 않는 브라우저 기능을 페이지와 삽입된 문서 모두에서 끈다.
+  // useCopyToClipboard가 navigator.clipboard.writeText를 쓰므로 clipboard-write는 막지 않는다.
+  // 이 기능들을 쓰는 화면을 추가하면 해당 항목을 `(self)`로 바꾼다.
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  },
 ];
 
 /**
