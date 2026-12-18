@@ -43,6 +43,7 @@ import {
   getSignUpFormSchema,
   getTeacherDepartmentLabel,
 } from '@/entities/signup';
+import { toEmailInputValue } from '@/shared/lib/codeRequestStorage';
 import { useEmailVerification, useSignUp } from '@/widgets/signup';
 
 import { PRIVACY_POLICY } from '../../constants/privacyPolicy';
@@ -106,6 +107,9 @@ const SignUpForm = ({ objectType = 'STUDENT' }: SignUpFormProps) => {
     onCodeExpired: () => {
       lastCheckedCode.current = '';
       setValue('code', '');
+    },
+    onCodeRequestRestored: (email) => {
+      setValue('email', toEmailInputValue(email));
     },
   });
 

@@ -2,6 +2,7 @@ import {
   act,
   apiError,
   apiSuccess,
+  cleanup,
   http,
   mockRouter,
   renderWithProviders,
@@ -137,13 +138,40 @@ describe('ResetPasswordForm', () => {
       ).toBeInTheDocument();
     });
 
-    it('새로고침해도 남은 쿨다운을 이어서 보여준다', () => {
-      localStorage.setItem(COOLDOWN_KEY, String(Date.now() - 4 * 60 * 1000));
+    it('새로고침해도 남은 쿨다운과 코드를 받은 이메일을 이어서 보여준다', () => {
+      localStorage.setItem(
+        COOLDOWN_KEY,
+        JSON.stringify({ email: 's25001@gsm.hs.kr', sentAt: Date.now() - 4 * 60 * 1000 }),
+      );
       mockPasswordApi();
       setup();
 
       expect(screen.getByRole('button', { name: '1:00' })).toBeDisabled();
+      expect(screen.getByLabelText('이메일')).toHaveValue('s25001');
       expect(screen.getByLabelText('인증 코드')).toBeEnabled();
+    });
+
+    it('새로고침한 뒤에도 코드를 받은 이메일로 인증을 마친다', async () => {
+      const requests = mockPasswordApi();
+      const user = setup();
+      await sendCode(user);
+      cleanup();
+
+      setup();
+      await verifyCode(user);
+
+      expect(await screen.findByText('인증 완료')).toBeInTheDocument();
+      expect(requests.verifyCode).toEqual([{ email: 's25001@gsm.hs.kr', code: 'ABCD1234' }]);
+    });
+
+    it('이메일 없이 시각만 저장된 이전 기록은 지우고 처음 상태로 보여준다', () => {
+      localStorage.setItem(COOLDOWN_KEY, String(Date.now() - 4 * 60 * 1000));
+      mockPasswordApi();
+      setup();
+
+      expect(localStorage.getItem(COOLDOWN_KEY)).toBeNull();
+      expect(screen.getByLabelText('이메일')).toBeEnabled();
+      expect(screen.getByLabelText('인증 코드')).toBeDisabled();
     });
 
     it('인증하지 못한 채 5분이 지나면 만료 토스트를 띄우고 코드를 비운다', async () => {
@@ -185,6 +213,7 @@ describe('ResetPasswordForm', () => {
 
       expect(requests.verifyCode).toEqual([{ email: 's25001@gsm.hs.kr', code: 'ABCD1234' }]);
       expect(screen.getByLabelText('새로운 비밀번호')).toBeEnabled();
+      expect(localStorage.getItem(COOLDOWN_KEY)).toBeNull();
     });
 
     it.each([
