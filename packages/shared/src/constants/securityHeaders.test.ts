@@ -15,4 +15,11 @@ describe('SECURITY_HEADERS', () => {
     expect(getHeader('X-Content-Type-Options')).toBe('nosniff');
     expect(getHeader('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
   });
+
+  it('쓰지 않는 카메라·마이크·위치·결제·USB 기능을 끄고 클립보드 쓰기는 막지 않는다', () => {
+    const policy = getHeader('Permissions-Policy');
+
+    expect(policy).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    expect(policy).not.toContain('clipboard-write');
+  });
 });
