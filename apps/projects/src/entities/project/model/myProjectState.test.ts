@@ -1,7 +1,11 @@
 import type { MyProject } from '@repo/shared/types';
 import { describe, expect, it } from 'vitest';
 
-import { getMyProjectDisplay, getMyProjectKey } from './myProjectState';
+import {
+  excludeSupersededRejectedRequests,
+  getMyProjectDisplay,
+  getMyProjectKey,
+} from './myProjectState';
 
 const buildProject = (override: Partial<MyProject>): MyProject => ({
   projectId: null,
@@ -133,5 +137,63 @@ describe('getMyProjectKey', () => {
     const editPending = buildProject({ projectId: 10, requestId: 20, requestStatus: 'PENDING' });
 
     expect(getMyProjectKey(editPending)).toBe(getMyProjectKey(registered));
+  });
+});
+
+describe('excludeSupersededRejectedRequests', () => {
+  const rejectedRequest = buildProject({
+    projectId: null,
+    requestId: 3,
+    requestStatus: 'REJECTED',
+    name: 'DataGSM',
+  });
+  const registered = buildProject({
+    projectId: 10,
+    requestId: null,
+    requestStatus: 'ACCEPTED',
+    name: 'DataGSM',
+  });
+
+  it('재신청이 승인되어 같은 이름의 프로젝트가 등록되면 이전 거절 신청을 뺀다', () => {
+    expect(excludeSupersededRejectedRequests([rejectedRequest, registered])).toEqual([registered]);
+  });
+
+  it('이름 앞뒤 공백은 무시하고 비교한다', () => {
+    const spaced = { ...rejectedRequest, name: ' DataGSM ' };
+
+    expect(excludeSupersededRejectedRequests([spaced, registered])).toEqual([registered]);
+  });
+
+  it('수정 심사 중이거나 수정이 거절된 등록 프로젝트도 등록된 것으로 본다', () => {
+    const editRejected = { ...registered, requestId: 20, requestStatus: 'REJECTED' as const };
+
+    expect(excludeSupersededRejectedRequests([rejectedRequest, editRejected])).toEqual([
+      editRejected,
+    ]);
+  });
+
+  it('같은 이름의 등록된 프로젝트가 없으면 거절 신청을 그대로 둔다', () => {
+    const otherRegistered = { ...registered, name: '다른 프로젝트' };
+    const projects = [rejectedRequest, otherRegistered];
+
+    expect(excludeSupersededRejectedRequests(projects)).toEqual(projects);
+  });
+
+  it('같은 이름이어도 심사 중인 신규 신청은 빼지 않는다', () => {
+    const pendingRequest = { ...rejectedRequest, requestStatus: 'PENDING' as const };
+    const projects = [pendingRequest, registered];
+
+    expect(excludeSupersededRejectedRequests(projects)).toEqual(projects);
+  });
+
+  it('필터된 목록에 등록된 프로젝트가 없어도 전체 목록 기준으로 거절 신청을 뺀다', () => {
+    const otherRejected = { ...rejectedRequest, requestId: 4, name: '다른 프로젝트' };
+
+    expect(
+      excludeSupersededRejectedRequests(
+        [rejectedRequest, otherRejected],
+        [rejectedRequest, otherRejected, registered],
+      ),
+    ).toEqual([otherRejected]);
   });
 });

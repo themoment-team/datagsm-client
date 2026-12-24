@@ -105,6 +105,38 @@ export const getMyProjectDisplay = (project: MyProject): MyProjectDisplay => {
   return { kind, ...DISPLAY[kind] };
 };
 
+const normalizeProjectName = (name: string): string => name.trim();
+
+/**
+ * 재신청이 승인되어 이미 등록된 프로젝트의, 이전 거절 신규 신청을 목록에서 뺀다.
+ *
+ * 재신청은 새 신청을 만들기 때문에(POST) 처음 거절된 신청이 `REJECTED`로 그대로 남는다.
+ * 응답에는 거절 신청과 등록된 프로젝트를 잇는 값이 없어 이름으로만 비교하므로,
+ * 이름을 바꿔 재신청했거나 등록 후 이름이 바뀐 경우에는 거절 카드가 남는다.
+ *
+ * @param projects 화면에 보여 줄 목록 (상태 필터가 걸린 목록일 수 있다)
+ * @param allProjects 등록된 프로젝트를 찾을 전체 목록.
+ *   상태 필터는 서버에서 걸러지므로 "거절" 필터 응답에는 등록된 프로젝트가 없어 따로 넘긴다.
+ */
+export const excludeSupersededRejectedRequests = (
+  projects: MyProject[],
+  allProjects: MyProject[] = projects,
+): MyProject[] => {
+  const registeredNames = new Set(
+    allProjects
+      .filter((project) => project.projectId !== null)
+      .map((project) => normalizeProjectName(project.name)),
+  );
+
+  if (registeredNames.size === 0) return projects;
+
+  return projects.filter(
+    (project) =>
+      resolveKind(project) !== 'REQUEST_REJECTED' ||
+      !registeredNames.has(normalizeProjectName(project.name)),
+  );
+};
+
 /**
  * 내 프로젝트 목록에서 카드를 구분하는 React key.
  * projectId와 requestId는 서로 다른 테이블의 번호라 값이 겹칠 수 있어 접두사로 구분한다.
