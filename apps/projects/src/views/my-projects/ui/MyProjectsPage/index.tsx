@@ -14,6 +14,7 @@ import { LayoutGrid, Plus } from 'lucide-react';
 import {
   type MyProjectAction,
   PROJECT_REQUEST_STATUS_FILTER_OPTIONS,
+  excludeSupersededRejectedRequests,
   getMyProjectDisplay,
   getMyProjectKey,
   parseProjectRequestStatus,
@@ -47,7 +48,16 @@ const MyProjectsPage = () => {
   const { data, isLoading, isError, error } = useGetMyProjects(requestStatus, {
     enabled: authorized,
   });
-  const projects = data?.data.projects ?? [];
+  // 재신청이 승인된 프로젝트의 이전 거절 신청은 숨긴다. 상태 필터는 서버에서 걸러져
+  // "거절" 필터 응답에는 등록된 프로젝트가 없으므로, 그때만 전체 목록을 함께 받아 비교한다.
+  const needsAllProjects = requestStatus === 'REJECTED';
+  const { data: allData, isLoading: isAllLoading } = useGetMyProjects(undefined, {
+    enabled: authorized && needsAllProjects,
+  });
+  const projects = excludeSupersededRejectedRequests(
+    data?.data.projects ?? [],
+    needsAllProjects ? allData?.data.projects : undefined,
+  );
   // 403(학생 정보 미연결)처럼 서버가 이유를 내려 주면 그 문구를 그대로 보여 준다.
   const errorMessage =
     (error as { response?: { data?: BaseApiResponse } } | null)?.response?.data?.message ||
@@ -116,7 +126,7 @@ const MyProjectsPage = () => {
           ))}
         </div>
 
-        {isLoading ? (
+        {isLoading || (needsAllProjects && isAllLoading) ? (
           <div className={cn(GRID_CLASS)}>
             {Array.from({ length: 3 }).map((_, index) => (
               <Skeleton key={index} className={cn('border-foreground h-40 border-2')} />
