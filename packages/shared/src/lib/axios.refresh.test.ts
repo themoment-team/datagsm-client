@@ -102,6 +102,31 @@ describe('401 응답 시 토큰 갱신', () => {
     expect(window.location.href).toBe('/');
   });
 
+  it('실패 처리를 등록하면 /로 보내지 않고 등록한 처리를 한 번 실행하며, 해제하면 다시 /로 보낸다', async () => {
+    const { axiosInstance, setAuthRefreshFailureHandler } = await loadAxios();
+    const handler = vi.fn();
+    server.use(
+      protectedApi('/v1/students'),
+      protectedApi('/v1/clubs'),
+      http.post(apiPath('/refresh'), async () => {
+        await delay(50);
+        return HttpResponse.json({ error: 'invalid_grant' }, { status: 401 });
+      }),
+    );
+
+    const reset = setAuthRefreshFailureHandler(handler);
+    await Promise.allSettled([axiosInstance.get('/v1/students'), axiosInstance.get('/v1/clubs')]);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('http://localhost:3000/students');
+
+    reset();
+    await axiosInstance.get('/v1/students').catch(() => undefined);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('/');
+  });
+
   it('갱신이 실패하면 갱신을 기다리던 요청도 모두 실패하고, 다음 갱신 때 다시 나가지 않는다', async () => {
     const { axiosInstance } = await loadAxios();
     let studentsRequestCount = 0;
