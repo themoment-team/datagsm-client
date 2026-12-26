@@ -10,6 +10,27 @@ declare module 'axios' {
 let isRefreshing = false;
 let refreshQueue: { retry: () => void; fail: (error: unknown) => void }[] = [];
 
+type AuthRefreshFailureHandler = () => void;
+
+const redirectToRoot: AuthRefreshFailureHandler = () => {
+  window.location.href = '/';
+};
+
+let handleAuthRefreshFailure = redirectToRoot;
+
+/**
+ * 토큰 갱신에 실패했을 때 할 일을 앱에 맞게 바꾼다. 등록하지 않으면 `/`로 보낸다.
+ * `/`가 로그인으로 이어지지 않는 공개 화면인 앱(projects)에서 로그인을 직접 시작할 때 쓴다.
+ * 돌려주는 함수를 부르면 기본 동작으로 되돌린다.
+ */
+export const setAuthRefreshFailureHandler = (handler: AuthRefreshFailureHandler): (() => void) => {
+  handleAuthRefreshFailure = handler;
+
+  return () => {
+    handleAuthRefreshFailure = redirectToRoot;
+  };
+};
+
 // 토큰은 httpOnly 쿠키라 여기서 읽지 않는다. `/api/*` 미들웨어가 쿠키를 Authorization 헤더로 옮겨 붙인다.
 export const axiosInstance = axios.create({
   baseURL: '/api',
@@ -76,7 +97,7 @@ axiosInstance.interceptors.response.use(
         refreshQueue = [];
 
         if (typeof window !== 'undefined') {
-          window.location.href = '/';
+          handleAuthRefreshFailure();
         }
 
         return Promise.reject(refreshError);

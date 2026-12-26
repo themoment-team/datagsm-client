@@ -7,6 +7,8 @@ import type { Metadata } from 'next';
 
 import '@/shared/styles/globals.css';
 
+import AuthRefreshFailureHandler from './AuthRefreshFailureHandler';
+
 const galmuri11 = localFont({
   src: '../../node_modules/galmuri/dist/Galmuri11-Bold.woff2',
   display: 'swap',
@@ -33,6 +35,7 @@ const RootLayout = ({
   return (
     <html lang="ko" className={`${fontVariables} ${galmuri11.variable}`}>
       <body>
+        <AuthRefreshFailureHandler />
         <TanStackProvider>
           <ToastProvider>
             <TooltipProvider>
