@@ -162,6 +162,68 @@ describe('MyProjectsPage', () => {
   });
 });
 
+describe('MyProjectsPage 재신청이 승인된 거절 신청', () => {
+  const supersededRequest: MyProject = {
+    ...myProject,
+    projectId: null,
+    requestId: 3,
+    requestStatus: 'REJECTED',
+    rejectReason: '설명이 부족합니다',
+    status: null,
+  };
+  const otherRejectedRequest: MyProject = {
+    ...supersededRequest,
+    requestId: 4,
+    name: '다른 프로젝트',
+  };
+
+  it('같은 이름의 프로젝트가 등록되면 이전 거절 카드와 재신청 버튼을 숨긴다', async () => {
+    mockMyProjects(() =>
+      apiSuccess({ totalElements: 2, projects: [supersededRequest, myProject] }),
+    );
+
+    renderWithProviders(<MyProjectsPage />);
+
+    expect(await screen.findByRole('heading', { name: 'DataGSM' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'DataGSM' })).toHaveLength(1);
+    expect(screen.queryByText(/설명이 부족합니다/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '재신청' })).not.toBeInTheDocument();
+  });
+
+  it('거절 필터에서도 전체 목록 기준으로 등록된 프로젝트의 이전 거절 카드를 숨긴다', async () => {
+    setMockSearchParams({ status: 'REJECTED' });
+    const requestStatuses: (string | null)[] = [];
+    server.use(
+      http.get(apiPath('/v1/students/me/projects'), ({ request }) => {
+        const requestStatus = new URL(request.url).searchParams.get('requestStatus');
+        requestStatuses.push(requestStatus);
+        const projects =
+          requestStatus === 'REJECTED'
+            ? [supersededRequest, otherRejectedRequest]
+            : [supersededRequest, otherRejectedRequest, myProject];
+        return apiSuccess({ totalElements: projects.length, projects });
+      }),
+    );
+
+    renderWithProviders(<MyProjectsPage />);
+
+    expect(await screen.findByRole('heading', { name: '다른 프로젝트' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'DataGSM' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: '재신청' })).toHaveLength(1);
+    expect(requestStatuses).toEqual(expect.arrayContaining(['REJECTED', null]));
+  });
+
+  it('거절 필터가 아니면 전체 목록을 따로 조회하지 않는다', async () => {
+    setMockSearchParams({ status: 'PENDING' });
+    const requestStatuses = mockMyProjects(() => apiSuccess({ totalElements: 0, projects: [] }));
+
+    renderWithProviders(<MyProjectsPage />);
+
+    expect(await screen.findByText(EMPTY_MESSAGE)).toBeInTheDocument();
+    expect(requestStatuses).toEqual(['PENDING']);
+  });
+});
+
 describe('MyProjectsPage 수정·재신청', () => {
   it('심사 중인 신규 신청은 수정 버튼 없이 심사가 끝나기 전에는 수정할 수 없다고 안내한다', async () => {
     const pendingRequest: MyProject = {
